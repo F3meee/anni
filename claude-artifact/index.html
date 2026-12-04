@@ -87,6 +87,9 @@ h2{font-weight:600;font-size:22px;margin:28px 0 14px;position:relative}
 .ph>.v{display:block;width:100%;height:100%}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ph .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
+.ph .ck{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);display:grid;place-items:center;font-size:14px;font-weight:700;pointer-events:none}
+.ph .ck.on{background:var(--lime);border-color:var(--lime);color:var(--limeInk)}
+.ph.picked{transform:scale(.94)}.ph.picked img{opacity:.75}
 .ph .x:active{transform:scale(.88);background:rgba(255,90,110,.6)}
 .star{position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:50%;background:var(--lime);color:var(--limeInk);font-size:11px;display:grid;place-items:center}
 .box{border-radius:22px;padding:14px;position:relative}
@@ -191,16 +194,18 @@ const cover = e => e.photos.find(p => p.id === e.coverId) || e.photos[0];
 function toast(t, undo) { const el = $('toast'); el.textContent = t; if (undo) { const u = document.createElement('button'); u.textContent = 'Annulla'; u.onclick = () => { undo(); el.style.display = 'none'; }; el.append(u); } el.style.display = 'flex'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', undo ? 5000 : 2600); }
 // eliminazione veloce: subito, con 5 secondi per annullare
 let pend = null;
-function flushPend() { if (!pend) return; const p = pend.p; pend = null; clearTimeout(flushPend.t); if (p.asset && assets) assets.delete(p.asset).catch(() => {}); }
-function removePhoto(y, i) {
+function flushPend() { if (!pend) return; const ps = pend.items; pend = null; clearTimeout(flushPend.t); if (assets) for (const {p} of ps) if (p.asset) assets.delete(p.asset).catch(() => {}); }
+function removePhotos(y, ids) {
   flushPend();
-  const en = entry(y), p = en.photos[i]; if (!p) return;
-  const wasCover = en.coverId === p.id;
-  en.photos.splice(i, 1); if (wasCover) en.coverId = en.photos[0] && en.photos[0].id;
-  pend = {p}; flushPend.t = setTimeout(flushPend, 5200); save();
-  toast('Foto eliminata', () => { if (!pend || pend.p !== p) return; clearTimeout(flushPend.t); pend = null;
-    en.photos.splice(Math.min(i, en.photos.length), 0, p); if (wasCover || !en.coverId) en.coverId = p.id; save(); render(); if (openY === y) renderYear(); });
+  const en = entry(y), wasCover = ids.includes(en.coverId), coverBefore = en.coverId;
+  const items = en.photos.map((p, idx) => ({p, idx})).filter(o => ids.includes(o.p.id)); if (!items.length) return;
+  en.photos = en.photos.filter(p => !ids.includes(p.id)); if (wasCover) en.coverId = en.photos[0] && en.photos[0].id;
+  const me = pend = {items}; flushPend.t = setTimeout(flushPend, 5200); save();
+  toast(items.length === 1 ? 'Foto eliminata' : items.length + ' foto eliminate', () => { if (pend !== me) return; clearTimeout(flushPend.t); pend = null;
+    for (const {p, idx} of items) en.photos.splice(Math.min(idx, en.photos.length), 0, p);
+    if (wasCover) en.coverId = coverBefore; save(); render(); if (openY === y) renderYear(); });
 }
+const removePhoto = (y, i) => { const p = entry(y).photos[i]; if (p) removePhotos(y, [p.id]); };
 
 // --- salvataggio: privato per persona nel db dell'artifact, oppure nel browser
 let saving = Promise.resolve(), timer;
@@ -297,16 +302,17 @@ $('goNow').onclick = () => jump(yearsList().indexOf(NOW));
 addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout(render, 150); });
 
 // --- dettaglio anno
-let noteColor = NOTE[0];
-function openYearSheet(y) { openY = y; $('ybg').style.setProperty('--st', pal(y).v); renderYear(); $('year').classList.add('open'); $('year').scrollTop = 0; }
+let noteColor = NOTE[0], selMode = false, picked = new Set();
+function openYearSheet(y) { openY = y; selMode = false; picked.clear(); $('ybg').style.setProperty('--st', pal(y).v); renderYear(); $('year').classList.add('open'); $('year').scrollTop = 0; }
 function closeYear() { openY = null; $('year').classList.remove('open'); render(); }
 function renderYear() {
   const y = openY, e = entry(y), k = kind(y), c = cover(e);
   const lab = k === 'now' ? 'Oggi' : k === 'future' ? (y - NOW === 1 ? 'Tra 1 anno' : 'Tra ' + (y - NOW) + ' anni') : 'Ricordo';
   let h = `<div class="sh"><div><div class="kick">${lab}</div><div style="margin:14px 0">${dots(String(y), 7, 4)}</div><div class="sub">${ageL(y - S.birthYear)}</div></div><button class="circle glass" data-a="close" aria-label="Chiudi">✕</button></div>`;
   if (k !== 'future') {
-    h += `<div class="row" style="margin-top:28px;margin-bottom:14px"><h2 style="margin:0">Foto</h2><button class="pill glass" data-a="add">+ Aggiungi</button></div>`;
-    h += e.photos.length ? `<div class="grid">${e.photos.map((p, i) => `<div class="ph"><button class="v" data-a="view" data-i="${i}" aria-label="Apri foto ${i + 1}"><img src="${esc(src(p))}" alt="" loading="lazy"></button>${c && c.id === p.id ? '<span class="star">★</span>' : ''}<button class="x" data-a="del" data-i="${i}" aria-label="Elimina foto ${i + 1}">✕</button></div>`).join('')}</div>`
+    h += `<div class="row" style="margin-top:28px;margin-bottom:14px"><h2 style="margin:0">Foto</h2><div style="display:flex;gap:8px">${e.photos.length ? `<button class="pill glass" data-a="selmode">${selMode ? 'Fine' : 'Seleziona'}</button>` : ''}${selMode ? '' : '<button class="pill glass" data-a="add">+ Aggiungi</button>'}</div></div>`;
+    if (selMode) h += `<div class="row" style="margin-bottom:12px"><button class="pill glass" data-a="selall">${picked.size === e.photos.length ? 'Deseleziona tutte' : 'Seleziona tutte'}</button><button class="pill glass" data-a="delsel" style="${picked.size ? 'background:rgba(255,90,110,.45)' : 'opacity:.5'}">Elimina${picked.size ? ' (' + picked.size + ')' : ''}</button></div>`;
+    h += e.photos.length ? `<div class="grid">${e.photos.map((p, i) => `<div class="ph${selMode && picked.has(p.id) ? ' picked' : ''}"><button class="v" data-a="view" data-i="${i}" aria-label="Apri foto ${i + 1}"><img src="${esc(src(p))}" alt="" loading="lazy"></button>${c && c.id === p.id ? '<span class="star">★</span>' : ''}${selMode ? `<span class="ck${picked.has(p.id) ? ' on' : ''}">${picked.has(p.id) ? '✓' : ''}</span>` : `<button class="x" data-a="del" data-i="${i}" aria-label="Elimina foto ${i + 1}">✕</button>`}</div>`).join('')}</div>`
       : `<div class="glass box"><button class="empty" data-a="add"><span style="font-size:30px;font-weight:300">+</span>Scegli una o più foto dalla galleria</button></div>`;
   }
   if (k !== 'past') {
@@ -319,7 +325,10 @@ $('yin').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, en = entry(openY);
   if (a === 'close') closeYear();
   if (a === 'add') pick(openY);
-  if (a === 'view') openViewer(+b.dataset.i);
+  if (a === 'view') { if (selMode) { const id = en.photos[+b.dataset.i].id; picked.has(id) ? picked.delete(id) : picked.add(id); renderYear(); } else openViewer(+b.dataset.i); }
+  if (a === 'selmode') { selMode = !selMode; picked.clear(); renderYear(); }
+  if (a === 'selall') { if (picked.size === en.photos.length) picked.clear(); else en.photos.forEach(p => picked.add(p.id)); renderYear(); }
+  if (a === 'delsel' && picked.size) { removePhotos(openY, [...picked]); picked.clear(); selMode = false; renderYear(); }
   if (a === 'del') { removePhoto(openY, +b.dataset.i); renderYear(); }
   if (a === 'col') { noteColor = b.dataset.c; $('yin').querySelectorAll('.sw button').forEach(x => x.classList.toggle('on', x === b)); }
   if (a === 'stick') { const t = $('gtext').value.trim(); if (!t) return $('gtext').focus();
