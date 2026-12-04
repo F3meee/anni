@@ -1,20 +1,26 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Onboarding } from './src/components/Onboarding';
+import { Home } from './src/Home';
+import { StoreProvider, useStore } from './src/store';
+import { colors } from './src/theme';
+
+function Root() {
+  const { ready, data } = useStore();
+  if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  return data.birthYear == null ? <Onboarding /> : <Home />;
+}
 
 export default function App() {
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <StoreProvider>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <Root />
+        </View>
+        <StatusBar style="light" />
+      </StoreProvider>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
