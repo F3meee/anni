@@ -126,7 +126,7 @@ label.l{color:var(--soft);font-size:14px;font-weight:500}
 <main class="app hidden" id="home">
   <div class="head">
     <div style="flex:1"><p id="hello">Ciao</p><h1>La mia vita</h1></div>
-    <button class="circle glass" id="openSet" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+    <button class="circle glass" id="openImport" aria-label="Importa foto, le smisto per anno" style="margin-right:10px"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M12 9v7M9 13l3 3 3-3"/></svg></button><button class="circle glass" id="openSet" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
   </div>
   <div class="stage">
     <div class="track" id="track"></div>
@@ -156,6 +156,7 @@ label.l{color:var(--soft);font-size:14px;font-weight:500}
 <section class="sheet" id="year"><div class="bgs" id="ybg"></div><div class="in" id="yin"></div></section>
 <section class="sheet" id="set"><div class="bgs" style="--st:#8B5CF6"></div><div class="in" id="sin"></div></section>
 
+<div class="modal" id="umod"><div class="glass box" id="ubox" style="max-height:90vh;overflow-y:auto"></div></div>
 <div class="modal" id="gmod"><div class="glass box" id="gbox"></div></div>
 <div class="modal" id="cmod"><div class="glass box"><div id="cmsg" style="font-size:18px;font-weight:500"></div><div id="csub" style="color:var(--soft)"></div><div class="row"><button class="pill glass" id="cno">Annulla</button><button class="pill glass" id="cyes" style="background:rgba(255,90,110,.35)">Elimina</button></div></div></div>
 <div class="viewer" id="view"><img id="vimg" alt=""><div class="vbar" style="top:calc(env(safe-area-inset-top) + 14px)"><span id="vcount" style="color:var(--soft);font-weight:600"></span><button class="circle glass" id="vclose" aria-label="Chiudi">✕</button></div><div class="vbar" style="bottom:calc(env(safe-area-inset-bottom) + 24px)"><button class="circle glass" id="vprev" aria-label="Precedente">‹</button><button class="pill glass" id="vcover"></button><button class="circle glass" id="vdel" aria-label="Elimina foto" style="background:rgba(255,90,110,.3)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button class="circle glass" id="vnext" aria-label="Successiva">›</button></div></div>
@@ -228,19 +229,59 @@ function shrink(file, max) {
 }
 let pickFor = null;
 function pick(y) { pickFor = y; $('file').value = ''; $('file').click(); }
+// legge la data di scatto dentro il file (EXIF in JPEG e HEIC): prende la data più antica trovata
+async function shotDate(f) {
+  try {
+    const buf = new Uint8Array(await f.slice(0, 262144).arrayBuffer());
+    let txt = ''; for (let i = 0; i < buf.length; i += 8192) txt += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+    let best = null;
+    for (const m of txt.matchAll(/((?:19|20)\d\d):([01]\d):([0-3]\d) ([0-2]\d):[0-5]\d:[0-5]\d/g)) {
+      const y = +m[1], mo = +m[2]; if (mo < 1 || mo > 12 || y > NOW) continue;
+      const k = m[1] + m[2] + m[3] + m[4]; if (!best || k < best.k) best = {k, y};
+    }
+    return best ? best.y : null;
+  } catch { return null; }
+}
+async function storePhoto(f) {
+  const {b, c} = await shrink(f, assets ? 1800 : 900);
+  const p = {id: uid(), addedAt: Date.now()};
+  if (assets) { const r = await assets.upload(b); p.asset = r.id; } else p.data = c.toDataURL('image/jpeg', .72);
+  return p;
+}
+function place(y, p) { const en = entry(y); en.photos.push(p); if (!en.coverId) en.coverId = p.id; }
 $('file').addEventListener('change', async e => {
   const files = [...e.target.files]; if (!files.length || pickFor == null) return;
-  const y = pickFor, en = entry(y); toast('Salvo ' + files.length + (files.length === 1 ? ' foto…' : ' foto…'));
-  for (const f of files) {
-    try {
-      const {b, c} = await shrink(f, assets ? 1800 : 900);
-      const p = {id: uid(), addedAt: Date.now()};
-      if (assets) { const r = await assets.upload(b); p.asset = r.id; } else p.data = c.toDataURL('image/jpeg', .72);
-      en.photos.push(p); if (!en.coverId) en.coverId = p.id;
-    } catch { toast('Una foto non si è caricata'); }
-  }
+  if (pickFor === 'auto') return importAuto(files);
+  const y = pickFor; toast('Salvo ' + files.length + ' foto…');
+  for (const f of files) { try { place(y, await storePhoto(f)); } catch { toast('Una foto non si è caricata'); } }
   save(); render(); if (openY === y) renderYear(); toast('Fatto ✓');
 });
+let undated = [];
+async function importAuto(files) {
+  const years = new Set(); let done = 0, bad = 0; undated = [];
+  for (const f of files) {
+    toast('Smisto le foto… ' + (++done) + ' / ' + files.length);
+    try {
+      const y = await shotDate(f), p = await storePhoto(f);
+      if (y && y >= S.birthYear && y <= NOW) { place(y, p); years.add(y); } else undated.push(p);
+    } catch { bad++; }
+  }
+  save(); render();
+  const placed = files.length - undated.length - bad;
+  if (placed) { const ys = [...years].sort(); jump(yearsList().indexOf(ys[ys.length - 1])); }
+  toast(placed ? placed + ' foto messe in ' + years.size + (years.size === 1 ? ' anno' : ' anni') : 'Nessuna data trovata nelle foto');
+  if (undated.length) openUndated();
+}
+let uYear = NOW;
+function openUndated() {
+  uYear = yearsList()[sel] > NOW ? NOW : yearsList()[sel];
+  $('ubox').innerHTML = `<div style="font-size:18px;font-weight:500">${undated.length === 1 ? '1 foto senza data' : undated.length + ' foto senza data'}</div><div style="color:var(--soft);font-size:14px">${undated.length === 1 ? 'Non ho trovato quando è stata scattata. In che anno la metto?' : 'Non ho trovato quando sono state scattate. In che anno le metto?'}</div><div class="grid">${undated.slice(0, 9).map(p => `<div class="ph"><img src="${esc(src(p))}" alt=""></div>`).join('')}</div>${undated.length > 9 ? `<div style="color:var(--faint);font-size:13px">e altre ${undated.length - 9}</div>` : ''}<div class="stepper" id="ustep"></div><div class="row"><button class="pill glass" id="uskip">Scarta</button><button class="lime" id="uok" style="min-width:0;height:48px">Metti qui</button></div>`;
+  stepper($('ustep'), () => uYear, v => uYear = v, S.birthYear, NOW);
+  $('uok').onclick = () => { const y = uYear; undated.forEach(p => place(y, p)); undated = []; save(); render(); jump(yearsList().indexOf(y)); $('umod').classList.remove('open'); toast('Foto messe nel ' + y); };
+  $('uskip').onclick = () => { if (assets) undated.forEach(p => p.asset && assets.delete(p.asset).catch(() => {})); undated = []; $('umod').classList.remove('open'); };
+  $('umod').classList.add('open');
+}
+$('openImport').onclick = () => pick('auto');
 
 // --- carosello
 const track = $('track'), ruler = $('ruler');
