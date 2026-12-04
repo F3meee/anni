@@ -83,8 +83,11 @@ h2{font-weight:600;font-size:22px;margin:28px 0 14px;position:relative}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative}
 .pill{border-radius:99px;padding:12px 18px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px;transition:transform .15s}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:relative}
-.grid button{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:#151515}
-.grid img{width:100%;height:100%;object-fit:cover}
+.ph{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:#151515;transition:opacity .2s,transform .2s}
+.ph>.v{display:block;width:100%;height:100%}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3)}
+.ph .x:active{transform:scale(.88);background:rgba(255,90,110,.6)}
 .star{position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:50%;background:var(--lime);color:var(--limeInk);font-size:11px;display:grid;place-items:center}
 .box{border-radius:22px;padding:14px;position:relative}
 .empty{width:100%;padding:34px 0;color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -106,7 +109,8 @@ label.l{color:var(--soft);font-size:14px;font-weight:500}
 .sep{height:1px;background:var(--hair)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;position:relative}
 .stats div{border-radius:24px;padding:16px 4px;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:12px;color:var(--soft)}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);z-index:40;border-radius:99px;padding:10px 18px;font-size:14px;display:none}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translateX(-50%);z-index:40;border-radius:99px;padding:10px 18px;font-size:14px;display:none;align-items:center;gap:14px;white-space:nowrap}
+.toast button{color:var(--lime);font-weight:700}
 .load{position:fixed;inset:0;display:grid;place-items:center;color:var(--faint)}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -184,7 +188,19 @@ const kind = y => y < NOW ? 'past' : y === NOW ? 'now' : 'future';
 const yearsList = () => { const o = []; for (let y = S.birthYear; y <= NOW + S.futureYears; y++) o.push(y); return o; };
 const src = p => p.asset ? '/_blob/' + p.asset : p.data;
 const cover = e => e.photos.find(p => p.id === e.coverId) || e.photos[0];
-function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2600); }
+function toast(t, undo) { const el = $('toast'); el.textContent = t; if (undo) { const u = document.createElement('button'); u.textContent = 'Annulla'; u.onclick = () => { undo(); el.style.display = 'none'; }; el.append(u); } el.style.display = 'flex'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', undo ? 5000 : 2600); }
+// eliminazione veloce: subito, con 5 secondi per annullare
+let pend = null;
+function flushPend() { if (!pend) return; const p = pend.p; pend = null; clearTimeout(flushPend.t); if (p.asset && assets) assets.delete(p.asset).catch(() => {}); }
+function removePhoto(y, i) {
+  flushPend();
+  const en = entry(y), p = en.photos[i]; if (!p) return;
+  const wasCover = en.coverId === p.id;
+  en.photos.splice(i, 1); if (wasCover) en.coverId = en.photos[0] && en.photos[0].id;
+  pend = {p}; flushPend.t = setTimeout(flushPend, 5200); save();
+  toast('Foto eliminata', () => { if (!pend || pend.p !== p) return; clearTimeout(flushPend.t); pend = null;
+    en.photos.splice(Math.min(i, en.photos.length), 0, p); if (wasCover || !en.coverId) en.coverId = p.id; save(); render(); if (openY === y) renderYear(); });
+}
 
 // --- salvataggio: privato per persona nel db dell'artifact, oppure nel browser
 let saving = Promise.resolve(), timer;
@@ -290,7 +306,7 @@ function renderYear() {
   let h = `<div class="sh"><div><div class="kick">${lab}</div><div style="margin:14px 0">${dots(String(y), 7, 4)}</div><div class="sub">${ageL(y - S.birthYear)}</div></div><button class="circle glass" data-a="close" aria-label="Chiudi">✕</button></div>`;
   if (k !== 'future') {
     h += `<div class="row" style="margin-top:28px;margin-bottom:14px"><h2 style="margin:0">Foto</h2><button class="pill glass" data-a="add">+ Aggiungi</button></div>`;
-    h += e.photos.length ? `<div class="grid">${e.photos.map((p, i) => `<button data-a="view" data-i="${i}"><img src="${esc(src(p))}" alt="Foto ${i + 1}" loading="lazy">${c && c.id === p.id ? '<span class="star">★</span>' : ''}</button>`).join('')}</div>`
+    h += e.photos.length ? `<div class="grid">${e.photos.map((p, i) => `<div class="ph"><button class="v" data-a="view" data-i="${i}" aria-label="Apri foto ${i + 1}"><img src="${esc(src(p))}" alt="" loading="lazy"></button>${c && c.id === p.id ? '<span class="star">★</span>' : ''}<button class="x" data-a="del" data-i="${i}" aria-label="Elimina foto ${i + 1}">✕</button></div>`).join('')}</div>`
       : `<div class="glass box"><button class="empty" data-a="add"><span style="font-size:30px;font-weight:300">+</span>Scegli una o più foto dalla galleria</button></div>`;
   }
   if (k !== 'past') {
@@ -304,6 +320,7 @@ $('yin').addEventListener('click', e => {
   if (a === 'close') closeYear();
   if (a === 'add') pick(openY);
   if (a === 'view') openViewer(+b.dataset.i);
+  if (a === 'del') { removePhoto(openY, +b.dataset.i); renderYear(); }
   if (a === 'col') { noteColor = b.dataset.c; $('yin').querySelectorAll('.sw button').forEach(x => x.classList.toggle('on', x === b)); }
   if (a === 'stick') { const t = $('gtext').value.trim(); if (!t) return $('gtext').focus();
     en.goals.push({id: uid(), text: t, color: noteColor, done: false, createdAt: Date.now()}); noteColor = NOTE[(NOTE.indexOf(noteColor) + 1) % NOTE.length]; save(); renderYear(); }
@@ -340,10 +357,7 @@ $('vclose').onclick = closeViewer;
 $('vprev').onclick = () => { const n = entry(openY).photos.length; vi = (vi - 1 + n) % n; showV(); };
 $('vnext').onclick = () => { const n = entry(openY).photos.length; vi = (vi + 1) % n; showV(); };
 $('vcover').onclick = () => { entry(openY).coverId = entry(openY).photos[vi].id; save(); showV(); };
-$('vdel').onclick = () => confirmBox('Eliminare la foto?', 'Verrà tolta solo da qui, non dalla tua galleria.', async () => {
-  const en = entry(openY), p = en.photos[vi]; en.photos.splice(vi, 1); if (en.coverId === p.id) en.coverId = en.photos[0] && en.photos[0].id;
-  if (p.asset && assets) try { await assets.delete(p.asset); } catch {}
-  save(); vi = Math.max(0, vi - 1); en.photos.length ? showV() : closeViewer(); });
+$('vdel').onclick = () => { removePhoto(openY, vi); const n = entry(openY).photos.length; if (!n) return closeViewer(); vi = Math.min(vi, n - 1); showV(); };
 let sx = null; $('view').addEventListener('touchstart', e => sx = e.touches[0].clientX, {passive: true});
 $('view').addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) (dx < 0 ? $('vnext') : $('vprev')).click(); });
 
