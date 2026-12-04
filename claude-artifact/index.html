@@ -30,10 +30,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .head h1{margin:0;font-weight:300;font-size:32px;line-height:1.05;letter-spacing:-.02em}
 .head p{margin:0;color:var(--soft);font-size:15px}
 .stage{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
-.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:14px 0}
+.track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:24px 0 56px;margin-bottom:-30px;touch-action:pan-x;overscroll-behavior:contain}
 .track::-webkit-scrollbar{display:none}
 .slot{flex:none;scroll-snap-align:center;display:flex;justify-content:center}
-.card{position:relative;border-radius:44px;overflow:hidden;display:flex;flex-direction:column;text-align:left;transition:transform .08s linear,opacity .08s linear;will-change:transform}
+.card{position:relative;border-radius:44px;overflow:hidden;display:flex;flex-direction:column;text-align:left;will-change:transform,opacity;box-shadow:0 22px 40px -22px var(--g)}
+.float{animation:drift 7s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
 .card .shine{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent 22%);pointer-events:none}
 .card .rim{position:absolute;inset:0;border-radius:44px;border:1px solid var(--g);opacity:.45;pointer-events:none}
 .card img.cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -54,16 +56,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .cap span{color:var(--faint);font-size:14px}
 .acts{display:flex;align-items:center;justify-content:space-between;padding:0 22px;margin:14px 0}
 .lime{height:56px;min-width:150px;padding:0 26px;border-radius:28px;background:var(--lime);color:var(--limeInk);font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 0 24px rgba(228,255,58,.5);transition:transform .15s}
-.ruler{margin:0 16px;height:74px;border-radius:30px;overflow:hidden;position:relative}
-.rtrack{display:flex;height:100%;overflow-x:auto;scrollbar-width:none;scroll-behavior:smooth}
+.ruler{margin:6px 16px 0;border-radius:32px;overflow:hidden;position:relative;padding-top:12px}
+.rhead{display:flex;justify-content:space-between;align-items:center;padding:0 16px 0 20px;font-size:13px;color:var(--faint)}
+.rhead button{border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--lime)}
+.rtrack{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-behavior:smooth;touch-action:pan-x;padding:10px 0 14px}
 .rtrack::-webkit-scrollbar{display:none}
-.tick{flex:none;width:34px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
-.tick i{display:block;width:4px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}
-.tick i.has{width:8px;height:8px;border-radius:4px}
-.tick i.sel{width:4px;height:20px;background:var(--lime);box-shadow:0 0 10px var(--lime)}
-.tick span{font-size:10px;color:var(--faint);white-space:nowrap;height:14px;font-variant-numeric:tabular-nums}
-.tick span.sel{color:#fff;font-weight:700;font-size:12px}
-.tick span.now{color:var(--lime)}
+.tick{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:opacity .3s}
+.th{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .3s}
+.th img{width:100%;height:100%;object-fit:cover}
+.th b{font-size:12px;font-weight:700;color:#1b1b1b}
+.th.note{border-radius:9px;width:34px;height:36px;margin:2px 0}
+.tick .yr{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tick .ag{font-size:10px;color:var(--faint);white-space:nowrap}
+.tick.now .yr{color:var(--lime)}
+.tick.sel .th{transform:scale(1.18);border:2px solid var(--lime);box-shadow:0 0 14px rgba(228,255,58,.45)}
+.tick.sel .yr{color:#fff;font-weight:700}
+.axis{position:absolute;left:0;right:0;bottom:44px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);pointer-events:none}
 .sheet{position:fixed;inset:0;z-index:10;background:#000;overflow-y:auto;transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);visibility:hidden}
 .sheet.open{transform:none;visibility:visible}
 .sheet .in{position:relative;max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 40px)}
@@ -115,14 +123,9 @@ label.l{color:var(--soft);font-size:14px;font-weight:500}
   </div>
   <div class="stage">
     <div class="track" id="track"></div>
-    <div class="cap"><b id="capT"></b><span id="capS"></span></div>
+    <div class="cap"><b id="capT"></b></div>
   </div>
-  <div class="acts">
-    <button class="circle glass" id="goNow" aria-label="Vai a oggi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
-    <button class="lime" id="main"></button>
-    <button class="circle glass" id="openYear" aria-label="Apri anno"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-  </div>
-  <div class="ruler glass"><div class="rtrack" id="ruler"></div></div>
+  <div class="ruler glass"><div class="rhead"><span id="span"></span><button class="glass" id="goNow">Oggi</button></div><div class="rtrack" id="ruler"></div></div>
 </main>
 
 <section class="sheet" id="onb"><div class="bgs" style="--st:#3D6BFF"></div><div class="in" style="min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;gap:30px">
@@ -221,7 +224,7 @@ $('file').addEventListener('change', async e => {
 // --- carosello
 const track = $('track'), ruler = $('ruler');
 let CW = 300, STEP = 314;
-function sizes() { const w = Math.min(innerWidth, 520); CW = Math.round(w * .74); STEP = CW + 14; return {w, h: Math.round(Math.min(innerHeight * .5, CW * 1.38))}; }
+function sizes() { const w = Math.min(innerWidth, 520); CW = Math.round(w * .74); STEP = CW + 14; return {w, h: Math.round(Math.min(innerHeight * .52, CW * 1.42))}; }
 function cardHTML(y) {
   const e = entry(y), k = kind(y), p = pal(y), c = cover(e), fut = k === 'future';
   const empty = fut ? !e.goals.length : !e.photos.length;
@@ -240,11 +243,16 @@ function render() {
   if (S.birthYear == null) return;
   const {w, h} = sizes(), ys = yearsList(), side = (w - STEP) / 2;
   track.style.setProperty('--ch', h + 'px');
-  track.innerHTML = `<div style="flex:none;width:${side}px"></div>` + ys.map(y => `<div class="slot" style="width:${STEP}px">${cardHTML(y)}</div>`).join('') + `<div style="flex:none;width:${side}px"></div>`;
-  ruler.innerHTML = `<div style="flex:none;width:calc(50% - 17px)"></div>` + ys.map((y, i) => {
-    const e = entry(y), has = kind(y) === 'future' ? e.goals.length : e.photos.length, p = pal(y);
-    return `<button class="tick" data-i="${i}" aria-label="Vai al ${y}"><span class="${y === NOW ? 'now' : ''}">${y % 10 === 0 || y === NOW ? y : ''}</span><i class="${has ? 'has' : ''}" style="${has ? 'background:' + p.g : kind(y) === 'future' ? 'background:rgba(183,155,255,.35)' : ''}"></i></button>`;
-  }).join('') + `<div style="flex:none;width:calc(50% - 17px)"></div>`;
+  track.innerHTML = `<div style="flex:none;width:${side}px"></div>` + ys.map(y => `<div class="slot" style="width:${STEP}px"><div class="float" style="animation-delay:-${(y % 7)}s">${cardHTML(y)}</div></div>`).join('') + `<div style="flex:none;width:${side}px"></div>`;
+  ruler.innerHTML = `<div style="flex:none;width:calc(50% - 29px)"></div>` + ys.map((y, i) => {
+    const e = entry(y), k = kind(y), p = pal(y), c = cover(e);
+    let th;
+    if (k !== 'future' && c) th = `<span class="th"><img src="${esc(src(c))}" alt="" loading="lazy"></span>`;
+    else if (k === 'future' && e.goals.length) th = `<span class="th note" style="background:${e.goals[0].color};transform:rotate(${tilt(e.goals[0].id)}deg)"><b>${e.goals.length}</b></span>`;
+    else th = `<span class="th" style="background:radial-gradient(circle at 50% 60%,${p.v}55,transparent 70%)"></span>`;
+    return `<button class="tick${y === NOW ? ' now' : ''}" data-i="${i}" aria-label="Vai al ${y}">${th}<span class="yr">${y}</span><span class="ag">${y === NOW ? 'oggi' : ageL(y - S.birthYear)}</span></button>`;
+  }).join('') + `<div style="flex:none;width:calc(50% - 29px)"></div>`;
+  $('span').textContent = ys[0] + ' — ' + ys[ys.length - 1];
   $('hello').textContent = S.name ? 'Ciao ' + S.name : 'Ciao';
   sel = Math.min(sel, ys.length - 1);
   track.scrollLeft = sel * STEP; effects(); select(sel, true);
@@ -252,7 +260,7 @@ function render() {
 function effects() {
   const x = track.scrollLeft;
   track.querySelectorAll('.card').forEach((c, i) => { const d = Math.min(1, Math.abs(x - i * STEP) / STEP);
-    c.style.transform = `scale(${1 - .14 * d})`; c.style.opacity = 1 - .5 * d; });
+    const dir = Math.sign(i * STEP - x); c.style.transform = `translateX(${dir * d * 6}px)`; c.style.opacity = 1 - .55 * d; });
 }
 function select(i, force) {
   const ys = yearsList(); i = Math.max(0, Math.min(ys.length - 1, i));
@@ -260,12 +268,8 @@ function select(i, force) {
   const y = ys[i], e = entry(y), k = kind(y), a = y - S.birthYear, my = NOW - S.birthYear;
   $('glow').style.setProperty('--tint', pal(y).v); document.documentElement.style.setProperty('--tint', pal(y).v);
   $('capT').textContent = a === 0 ? 'L’anno in cui sei nato' : k === 'now' ? 'Oggi hai ' + ageL(my) : k === 'future' ? 'Avrai ' + ageL(a) : 'Avevi ' + ageL(a);
-  $('capS').textContent = k === 'future' ? (e.goals.length ? e.goals.length + (e.goals.length === 1 ? ' obiettivo' : ' obiettivi') : 'Nessun obiettivo ancora') : (e.photos.length ? e.photos.length + ' foto' : 'Nessuna foto ancora');
-  $('main').innerHTML = k === 'future' ? '+ Obiettivo' : '+ Foto';
-  ruler.querySelectorAll('.tick').forEach((t, j) => { const s = t.querySelector('span'), dot = t.querySelector('i');
-    dot.classList.toggle('sel', j === i); s.classList.toggle('sel', j === i);
-    s.textContent = j === i || ys[j] % 10 === 0 || ys[j] === NOW ? ys[j] : ''; });
-  const t = ruler.querySelectorAll('.tick')[i]; if (t) ruler.scrollTo({left: i * 34, behavior: force ? 'auto' : 'smooth'});
+  ruler.querySelectorAll('.tick').forEach((t, j) => t.classList.toggle('sel', j === i));
+  const t = ruler.querySelectorAll('.tick')[i]; if (t) ruler.scrollTo({left: i * 58, behavior: force ? 'auto' : 'smooth'});
 }
 let raf;
 track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { effects(); select(Math.round(track.scrollLeft / STEP)); }); }, {passive: true});
@@ -275,8 +279,6 @@ track.addEventListener('click', e => { const c = e.target.closest('.card'); if (
   if (i !== sel) return jump(i); const en = entry(y); if (kind(y) !== 'future' && !en.photos.length) pick(y); else openYearSheet(y); });
 addEventListener('keydown', e => { if ($('home').classList.contains('hidden') || openY != null) return; if (e.key === 'ArrowRight') jump(sel + 1); if (e.key === 'ArrowLeft') jump(sel - 1); });
 $('goNow').onclick = () => jump(yearsList().indexOf(NOW));
-$('main').onclick = () => { const y = yearsList()[sel]; kind(y) === 'future' ? openYearSheet(y) : pick(y); };
-$('openYear').onclick = () => openYearSheet(yearsList()[sel]);
 addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout(render, 150); });
 
 // --- dettaglio anno
