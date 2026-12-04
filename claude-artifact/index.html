@@ -116,6 +116,12 @@ label.l{color:var(--soft);font-size:14px;font-weight:500}
 .toast button{color:var(--lime);font-weight:700}
 .load{position:fixed;inset:0;display:grid;place-items:center;color:var(--faint)}
 .hidden{display:none!important}
+.gbar{height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:18px;position:relative}
+.gbar i{display:block;height:100%;background:var(--lime);transition:width .4s}
+.gmid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;position:relative;padding:30px 0}
+.gmid .school{border-radius:99px;padding:6px 14px;font-size:14px;color:#fff}
+.gfoot{display:flex;flex-direction:column;align-items:center;gap:14px;position:relative}
+.gfoot .row{width:100%}
 .evo{position:relative;aspect-ratio:4/5;border-radius:40px;overflow:hidden;margin-top:20px;background:linear-gradient(160deg,#6F5BFF,#0C0838 45%,#0C0838 60%,#D9439A)}
 .evo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.4s ease-in-out}
 .evo img.on{opacity:1}
@@ -144,7 +150,7 @@ label.l{color:var(--soft);font-size:14px;font-weight:500}
     <div class="track" id="track"></div>
     
   </div>
-  <div class="ruler glass"><div class="rhead"><span id="span"></span><button class="glass" id="goNow">Oggi</button></div><div class="rtrack" id="ruler"></div></div>
+  <div class="ruler glass"><div class="rhead"><span id="span"></span><span style="display:flex;gap:8px"><button class="glass" id="openGuide" style="color:#fff">Riempi</button><button class="glass" id="goNow">Oggi</button></span></div><div class="rtrack" id="ruler"></div></div>
 </main>
 
 <section class="sheet" id="onb"><div class="bgs" style="--st:#3D6BFF"></div><div class="in" style="min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;gap:30px">
@@ -167,6 +173,7 @@ label.l{color:var(--soft);font-size:14px;font-weight:500}
 
 <section class="sheet" id="year"><div class="bgs" id="ybg"></div><div class="in" id="yin"></div></section>
 <section class="sheet" id="evo"><div class="bgs" style="--st:#B79BFF"></div><div class="in" id="ein"></div></section>
+<section class="sheet" id="gd"><div class="bgs" id="gdbg"></div><div class="in" id="gdin" style="min-height:100vh;display:flex;flex-direction:column"></div></section>
 <section class="sheet" id="set"><div class="bgs" style="--st:#8B5CF6"></div><div class="in" id="sin"></div></section>
 
 <div class="modal" id="umod"><div class="glass box" id="ubox" style="max-height:90vh;overflow-y:auto"></div></div>
@@ -267,7 +274,7 @@ $('file').addEventListener('change', async e => {
   if (pickFor === 'auto') return importAuto(files);
   const y = pickFor; toast('Salvo ' + files.length + ' foto…');
   for (const f of files) { try { place(y, await storePhoto(f)); } catch { toast('Una foto non si è caricata'); } }
-  save(); render(); if (openY === y) renderYear(); toast('Fatto ✓');
+  save(); render(); if (openY === y) renderYear(); if (guide) guideNext(y); else toast('Fatto ✓');
 });
 let undated = [];
 async function importAuto(files) {
@@ -295,6 +302,43 @@ function openUndated() {
   $('umod').classList.add('open');
 }
 $('openImport').onclick = () => pick('auto');
+
+// --- modalità guidata: riempi gli anni vuoti uno alla volta
+function school(a) {
+  if (a <= 2) return 'Primi anni';
+  if (a <= 5) return 'Scuola dell’infanzia';
+  const el = ['prima', 'seconda', 'terza', 'quarta', 'quinta'];
+  if (a <= 10) return el[a - 6] + ' elementare';
+  if (a <= 13) return el[a - 11] + ' media';
+  if (a <= 18) return el[a - 14] + ' superiore';
+  if (a <= 23) return 'Anni dell’università';
+  return '';
+}
+const emptyYears = () => yearsList().filter(y => y <= NOW && !entry(y).photos.length);
+let guide = null;
+function openGuide() { const list = emptyYears(); if (!list.length) return toast('Tutti gli anni hanno una foto ✓'); guide = {list, i: 0, done: 0}; showGuide(); $('gd').classList.add('open'); }
+function closeGuide() { guide = null; $('gd').classList.remove('open'); render(); }
+function guideNext(justFilled) { if (!guide) return; if (justFilled != null) guide.done++; guide.i++; if (guide.i >= guide.list.length) return guideEnd(); showGuide(); }
+function guideEnd() {
+  const n = guide.done;
+  $('gdin').innerHTML = `<div class="gmid"><div style="font-size:52px">✦</div><div style="font-size:30px;font-weight:300">${n ? 'Hai aggiunto ' + n + (n === 1 ? ' anno' : ' anni') : 'Per ora è tutto'}</div><div style="color:var(--soft)">${emptyYears().length ? 'Gli anni saltati restano vuoti: puoi riprenderli quando vuoi da "Riempi".' : 'La tua timeline è completa.'}</div></div><div class="gfoot"><button class="lime" id="gfin">Guarda la timeline</button></div>`;
+  $('gfin').onclick = closeGuide;
+}
+function showGuide() {
+  const g = guide, y = g.list[g.i], a = y - S.birthYear, p = pal(y), sc = school(a);
+  $('gdbg').style.setProperty('--st', p.v);
+  $('gdin').innerHTML = `<div class="sh"><div class="kick">Anno ${g.i + 1} di ${g.list.length}</div><button class="circle glass" id="gx" aria-label="Chiudi">✕</button></div>
+  <div class="gbar"><i style="width:${(g.i / g.list.length) * 100}%"></i></div>
+  <div class="gmid">${dots(String(y), 8, 4)}<div style="font-size:26px;font-weight:300">${a === 0 ? 'L’anno in cui sei nato' : 'Avevi ' + ageL(a)}</div>${sc ? `<span class="school glass">${esc(sc)}</span>` : ''}
+  <div style="color:var(--faint);font-size:14px;max-width:300px">Suggerimento: nella app Foto cerca “${y}” per vedere solo le foto di quell'anno.</div></div>
+  <div class="gfoot"><button class="lime" id="gpick" style="min-width:220px">+ Scegli foto del ${y}</button><div class="row"><button class="pill glass" id="gback" ${g.i ? '' : 'style="visibility:hidden"'}>‹ Indietro</button><button class="pill glass" id="gskip">Salta ›</button></div></div>`;
+  $('gx').onclick = closeGuide;
+  $('gpick').onclick = () => pick(y);
+  $('gskip').onclick = () => guideNext();
+  $('gback').onclick = () => { if (g.i) { g.i--; showGuide(); } };
+}
+$('openGuide').onclick = openGuide;
+
 
 // --- Evoluzione AI (anteprima, non ancora attiva)
 let evoT = null;
@@ -360,6 +404,7 @@ function render() {
     return `<button class="tick${y === NOW ? ' now' : ''}" data-i="${i}" aria-label="Vai al ${y}">${th}<span class="yr">${y}</span><span class="ag">${y === NOW ? 'oggi' : ageL(y - S.birthYear)}</span></button>`;
   }).join('') + `<div style="flex:none;width:calc(50% - 29px)"></div>`;
   $('span').textContent = ys[0] + ' — ' + ys[ys.length - 1];
+  const nEmpty = emptyYears().length; $('openGuide').textContent = nEmpty ? 'Riempi · ' + nEmpty : 'Completa ✓'; $('openGuide').disabled = !nEmpty;
   $('hello').textContent = S.name ? 'Ciao ' + S.name : 'Ciao';
   sel = Math.min(sel, ys.length - 1);
   track.scrollLeft = sel * STEP; effects(); select(sel, true);
@@ -421,7 +466,7 @@ $('yin').addEventListener('click', e => {
     en.goals.push({id: uid(), text: t, color: noteColor, done: false, createdAt: Date.now()}); noteColor = NOTE[(NOTE.indexOf(noteColor) + 1) % NOTE.length]; save(); renderYear(); }
   if (a === 'goal') openGoal(b.dataset.id);
 });
-addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('view').classList.contains('open')) closeViewer(); else if ($('gmod').classList.contains('open')) closeGoal(); else if (openY != null) closeYear(); else if ($('set').classList.contains('open')) closeSet(); else if ($('evo').classList.contains('open')) closeEvo(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('view').classList.contains('open')) closeViewer(); else if ($('gmod').classList.contains('open')) closeGoal(); else if (openY != null) closeYear(); else if ($('set').classList.contains('open')) closeSet(); else if ($('evo').classList.contains('open')) closeEvo(); else if (guide) closeGuide(); } });
 
 // --- conferma
 function confirmBox(msg, sub, yes) { $('cmsg').textContent = msg; $('csub').textContent = sub || ''; $('cmod').classList.add('open');
